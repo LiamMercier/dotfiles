@@ -1,5 +1,5 @@
 [Appearance]
-ColorScheme=Dark Pastel
+ColorScheme=Dark Pastel Modified
 
 [General]
 Name=Dark
