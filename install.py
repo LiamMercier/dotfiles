@@ -10,8 +10,25 @@ HOME_DIR = Path.home()
 
 EXCLUDED = {".git", "install.py", "README.md"}
 PACKAGES = [
-    "git"
+    # Standard development related packages
+    "git",
+    "curl",
+    "build-essential",
+    "cmake",
+    "ninja-build",
+    "git-delta",
+
+    # Recording / video / audio
+    "ffmpeg",
+    "obs-studio"
 ]
+
+INSTALLED = "\033[32m"
+PLANNED = "\033[34m"
+WARN = "\033[33m"
+ERROR = "\033[31m"
+HEADER = "\033[1m"
+RESET = "\033[0m"
 
 # Update existing dotfiles, add new dotfiles, and leave
 # non-managed dotfiles as is.
@@ -36,15 +53,17 @@ def overlay_file(source: Path,
     # Print what we would change
     if dry_run:
         action = "Update" if replacing else "Install"
-        print(f"Would {action}: {destination}")
+        color = WARN if replacing else PLANNED
+        print(f"{color}Would {action}{RESET}: {destination}")
         return
 
     # Update or install the relevant file
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, destination)
 
+    color = WARN if replacing else INSTALLED
     action = "Updated" if replacing else "Installed"
-    print(f"{action}: {destination}")
+    print(f"{color}{action}{RESET}: {destination}")
 
     return
 
@@ -87,7 +106,7 @@ def install_packages(dry_run: bool, assume_yes: bool) -> None:
     install_args = ["install", "--no-upgrade", "--no-remove"]
 
     if dry_run:
-        print("Would run: sudo apt-get update")
+        print(f"{PLANNED}Would run{RESET}: sudo apt-get update")
         print("Simulating installation using existing package indexes.", flush=True)
         print(f"apt-get --simulate {' '.join(install_args)} {' '.join(PACKAGES)}\n")
         subprocess.run(
@@ -129,12 +148,12 @@ def main() -> int:
 
     try:
         if not args.skip_packages:
-            print("Attempting to install packages.\n")
+            print(f"{HEADER}Attempting to install packages.{RESET}\n")
             install_packages(dry_run=args.dry_run, assume_yes=args.assume_yes)
-        print("\nAttempting to add dotfiles.\n")
+        print(f"\n{HEADER}Attempting to add dotfiles.{RESET}\n")
         install_dotfiles(dry_run=args.dry_run)
     except Exception as error:
-        parser.exit(1, f"Error: {error}\n")
+        parser.exit(1, f"{ERROR}Error{RESET}: {error}\n")
 
     return 0
 
