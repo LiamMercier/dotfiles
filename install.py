@@ -1,12 +1,17 @@
-import filecmp
-import shutil
 import argparse
+import filecmp
+import os
+import shutil
+import subprocess
 from pathlib import Path
 
 SOURCE_DIR = Path.cwd()
 HOME_DIR = Path.home()
 
 EXCLUDED = {".git", "install.py", "README.md"}
+PACKAGES = [
+    "git"
+]
 
 # Update existing dotfiles, add new dotfiles, and leave
 # non-managed dotfiles as is.
@@ -70,17 +75,63 @@ def install_dotfiles(dry_run: bool) -> None:
 
         overlay_file(source, destination, dry_run)
 
-def main() -> int:
-    print("Attempting to add dotfiles.")
+def install_packages(dry_run: bool, assume_yes: bool) -> None:
+    if not PACKAGES:
+        return
 
+    # TODO: support other package managers later if we end up needing to.
+    if shutil.which("apt-get") is None:
+        print("apt-get not found. Skipping package installation.")
+        return
+
+    install_args = ["install", "--no-upgrade", "--no-remove"]
+
+    if dry_run:
+        print("Would run: sudo apt-get update")
+        print("Simulating installation using existing package indexes.", flush=True)
+        print(f"apt-get --simulate {' '.join(install_args)} {' '.join(PACKAGES)}\n")
+        subprocess.run(
+            ["apt-get", "--simulate", *install_args, *PACKAGES],
+            check=True,
+        )
+        return
+
+    if shutil.which("sudo") is None:
+        raise RuntimeError(
+            "Package installation requires sudo. Use --skip-packages for dotfiles only."
+        )
+
+    if assume_yes:
+        install_args.append("-y")
+
+    subprocess.run(["sudo", "apt-get", "update"], check=True)
+    subprocess.run(["sudo", "apt-get", *install_args, *PACKAGES], check=True)
+
+def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run",
                         action="store_true",
-                        help="Show changes without modifications")
+                        help="Simulate package installation and preview file changes")
+    parser.add_argument("--skip-packages",
+                        action="store_true",
+                        help="Skip the APT update and package installation")
+    parser.add_argument("--y",
+                        action="store_true",
+                        dest="assume_yes",
+                        help="Pass -y to apt-get install to accept its prompts")
 
     args = parser.parse_args()
 
+    # Prevent running this script with sudo, so we can ensure the HOME_DIR
+    # that we pass is actually the one we want to install into.
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        parser.exit(1, "Error: Run install.py as your regular user without sudo.\n")
+
     try:
+        if not args.skip_packages:
+            print("Attempting to install packages.\n")
+            install_packages(dry_run=args.dry_run, assume_yes=args.assume_yes)
+        print("\nAttempting to add dotfiles.\n")
         install_dotfiles(dry_run=args.dry_run)
     except Exception as error:
         parser.exit(1, f"Error: {error}\n")
